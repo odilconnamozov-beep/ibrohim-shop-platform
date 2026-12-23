@@ -1,3 +1,4 @@
+
 export type Money = number;
 
 export const MONEY_RULES = {
@@ -13,6 +14,10 @@ export const MONEY_RULES = {
 export interface OrderLineInput {
   unitPriceDirams: Money;
   quantity: number;
+}
+
+export interface SellerOrderLineInput extends OrderLineInput {
+  sellerId: string;
 }
 
 export interface OrderCalculation {
@@ -81,11 +86,16 @@ export function calculateOrderTotal(
 ): OrderCalculation {
   const subtotalDirams = calculateSubtotal(lines);
   const deliveryDirams = calculateDelivery(urgentDelivery);
+  const totalDirams = subtotalDirams + deliveryDirams;
+
+  if (!Number.isSafeInteger(totalDirams)) {
+    throw new Error("Order total exceeds safe integer range");
+  }
 
   return {
     subtotalDirams,
     deliveryDirams,
-    totalDirams: subtotalDirams + deliveryDirams
+    totalDirams
   };
 }
 
@@ -95,3 +105,33 @@ export function calculateSellerPayout(
   return calculateSubtotal(sellerLines);
 }
 
+export function calculateSellerPayouts(
+  orderLines: SellerOrderLineInput[]
+): SellerPayout[] {
+  const payouts = new Map<string, Money>();
+
+  for (const line of orderLines) {
+    if (
+      typeof line.sellerId !== "string" ||
+      line.sellerId.trim().length === 0
+    ) {
+      throw new Error("Seller ID is required");
+    }
+
+    const lineTotal = calculateSubtotal([line]);
+
+    const currentAmount = payouts.get(line.sellerId) ?? 0;
+    const newAmount = currentAmount + lineTotal;
+
+    if (!Number.isSafeInteger(newAmount)) {
+      throw new Error("Seller payout exceeds safe integer range");
+    }
+
+    payouts.set(line.sellerId, newAmount);
+  }
+
+  return Array.from(payouts, ([sellerId, amountDirams]) => ({
+    sellerId,
+    amountDirams
+  }));
+}
