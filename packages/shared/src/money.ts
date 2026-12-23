@@ -1,0 +1,97 @@
+
+export type Money = number;
+
+export const MONEY_RULES = {
+  currency: "TJS",
+  minorUnit: "diram",
+  sellerCommissionBps: 0,
+  ibrohimMarkupBps: 0,
+  automaticDiscountBps: 0,
+  standardDeliveryDirams: 0,
+  urgentDeliveryDirams: 1500
+} as const;
+
+export interface OrderLineInput {
+  unitPriceDirams: Money;
+  quantity: number;
+}
+
+export interface OrderCalculation {
+  subtotalDirams: Money;
+  deliveryDirams: Money;
+  totalDirams: Money;
+}
+
+export interface SellerPayout {
+  sellerId: string;
+  amountDirams: Money;
+}
+
+function assertValidMoney(value: number, field: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`${field} must be a non-negative safe integer`);
+  }
+}
+
+function assertValidQuantity(quantity: number): void {
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+    throw new Error("Quantity must be a positive safe integer");
+  }
+}
+
+export function calculateSubtotal(
+  lines: OrderLineInput[]
+): Money {
+  if (lines.length === 0) {
+    throw new Error("Order must contain at least one item");
+  }
+
+  let subtotal = 0;
+
+  for (const line of lines) {
+    assertValidMoney(line.unitPriceDirams, "Unit price");
+    assertValidQuantity(line.quantity);
+
+    const lineTotal = line.unitPriceDirams * line.quantity;
+
+    if (!Number.isSafeInteger(lineTotal)) {
+      throw new Error("Line total exceeds safe integer range");
+    }
+
+    subtotal += lineTotal;
+
+    if (!Number.isSafeInteger(subtotal)) {
+      throw new Error("Subtotal exceeds safe integer range");
+    }
+  }
+
+  return subtotal;
+}
+
+export function calculateDelivery(
+  urgent: boolean
+): Money {
+  return urgent
+    ? MONEY_RULES.urgentDeliveryDirams
+    : MONEY_RULES.standardDeliveryDirams;
+}
+
+export function calculateOrderTotal(
+  lines: OrderLineInput[],
+  urgentDelivery = false
+): OrderCalculation {
+  const subtotalDirams = calculateSubtotal(lines);
+  const deliveryDirams = calculateDelivery(urgentDelivery);
+
+  return {
+    subtotalDirams,
+    deliveryDirams,
+    totalDirams: subtotalDirams + deliveryDirams
+  };
+}
+
+export function calculateSellerPayout(
+  sellerLines: OrderLineInput[]
+): Money {
+  return calculateSubtotal(sellerLines);
+}
