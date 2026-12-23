@@ -1,4 +1,3 @@
-
 export type Money = number;
 
 export const MONEY_RULES = {
@@ -95,3 +94,4 @@ export function calculateSellerPayout(
 ): Money {
   return calculateSubtotal(sellerLines);
 }
+
