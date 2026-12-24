@@ -1,4 +1,6 @@
- { Bot } from "grammy";
+
+import { Bot } from "grammy";
+import { registerShutdown } from "./shutdown.js";
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 
@@ -7,6 +9,8 @@ if (!token) {
 }
 
 const bot = new Bot(token);
+
+registerShutdown(bot);
 
 bot.command("start", async (ctx) => {
   await ctx.reply(
