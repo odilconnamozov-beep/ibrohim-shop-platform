@@ -1,4 +1,3 @@
-
 export type Money = number;
 
 export const MONEY_RULES = {
