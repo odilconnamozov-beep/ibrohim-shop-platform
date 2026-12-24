@@ -1,4 +1,3 @@
-
 import { Bot } from "grammy";
 import { registerShutdown } from "./shutdown.js";
 
