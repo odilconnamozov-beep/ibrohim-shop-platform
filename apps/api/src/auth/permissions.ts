@@ -1,4 +1,3 @@
-
 import type { UserRole } from "./types.js";
 
 export const PERMISSIONS = {
