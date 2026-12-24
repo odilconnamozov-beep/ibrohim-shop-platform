@@ -1,4 +1,4 @@
-import { Bot } from "grammy";
+ { Bot } from "grammy";
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 
