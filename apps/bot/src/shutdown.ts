@@ -1,4 +1,5 @@
- type { Bot } from "grammy";
+
+import type { Bot } from "grammy";
 
 export function registerShutdown(bot: Bot): void {
   const shutdown = async (signal: string): Promise<void> => {
@@ -16,3 +17,4 @@ export function registerShutdown(bot: Bot): void {
     void shutdown("SIGTERM");
   });
 }
+ 
