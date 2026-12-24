@@ -1,4 +1,3 @@
-
 import type { Bot } from "grammy";
 
 export function registerShutdown(bot: Bot): void {
