@@ -8,6 +8,7 @@ import { env } from "./config/env.js";
 import { db } from "./db/client.js";
 import { healthRoutes } from "./routes/health.js";
 import { productRoutes } from "./routes/products.js";
+import { categoryRoutes } from "./routes/categories.js";
 
 const app = Fastify({
   logger: {
@@ -31,6 +32,7 @@ await app.register(
   async (api) => {
     await api.register(healthRoutes);
     await api.register(productRoutes);
+    await api.register(categoryRoutes);
   },
   {
     prefix: env.API_PREFIX
