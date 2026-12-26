@@ -1,6 +1,5 @@
 
 import "dotenv/config";
-
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -8,13 +7,12 @@ import helmet from "@fastify/helmet";
 import { env } from "./config/env.js";
 import { db } from "./db/client.js";
 import { healthRoutes } from "./routes/health.js";
+import { authRoutes } from "./routes/auth.js";
 import { productRoutes } from "./routes/products.js";
 import { categoryRoutes } from "./routes/categories.js";
 
 const app = Fastify({
-  logger: {
-    level: env.LOG_LEVEL
-  },
+  logger: { level: env.LOG_LEVEL },
   trustProxy: true
 });
 
@@ -32,12 +30,11 @@ await app.register(healthRoutes);
 await app.register(
   async (api) => {
     await api.register(healthRoutes);
+    await api.register(authRoutes);
     await api.register(productRoutes);
     await api.register(categoryRoutes);
   },
-  {
-    prefix: env.API_PREFIX
-  }
+  { prefix: env.API_PREFIX }
 );
 
 app.addHook("onClose", async () => {
