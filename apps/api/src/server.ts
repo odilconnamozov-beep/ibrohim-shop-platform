@@ -1,48 +1,89 @@
 import "dotenv/config";
 
 import Fastify from "fastify";
+
 import cors from "@fastify/cors";
+
 import helmet from "@fastify/helmet";
 
-const app = Fastify({
-  logger: true,
-  trustProxy: false
-});
+import { env } from "./config/env.js";
 
-const PORT = Number(process.env.API_PORT ?? 4000);
-const HOST = process.env.API_HOST ?? "0.0.0.0";
-const API_PREFIX = process.env.API_PREFIX ?? "/api/v1";
+import { db } from "./db/client.js";
+
+import { healthRoutes } from "./routes/health.js";
+
+const app = Fastify({
+
+  logger: {
+
+    level: env.LOG_LEVEL
+
+  },
+
+  trustProxy: true
+
+});
 
 await app.register(helmet);
 
 await app.register(cors, {
-  origin: false
+
+  origin: env.CORS_ORIGIN
+
+    ? env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
+
+    : false,
+
+  credentials: true
+
 });
 
-app.get("/health", async () => ({
-  status: "ok",
-  service: "ibrohim-api",
-  timestamp: new Date().toISOString()
-}));
+await app.register(healthRoutes);
 
-app.get(`${API_PREFIX}/health`, async () => ({
-  status: "ok",
-  service: "ibrohim-api",
-  version: "1.0.0"
-}));
+await app.register(
 
-const start = async () => {
+  async (api) => {
+
+    await api.register(healthRoutes);
+
+  },
+
+  {
+
+    prefix: env.API_PREFIX
+
+  }
+
+);
+
+app.addHook("onClose", async () => {
+
+  await db.end();
+
+});
+
+async function start(): Promise<void> {
+
   try {
+
     await app.listen({
-      port: PORT,
-      host: HOST
+
+      port: env.API_PORT,
+
+      host: env.API_HOST
+
     });
 
     app.log.info("IBROHIM SHOP API started");
+
   } catch (error) {
+
     app.log.error(error);
+
     process.exit(1);
+
   }
-};
+
+}
 
 await start();
