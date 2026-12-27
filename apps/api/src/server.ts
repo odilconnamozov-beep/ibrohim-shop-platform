@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 
 import Fastify from "fastify";
@@ -26,9 +27,7 @@ await app.register(helmet);
 
 await app.register(cors, {
   origin: env.CORS_ORIGIN
-    ? env.CORS_ORIGIN
-        .split(",")
-        .map((origin) => origin.trim())
+    ? env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
     : false,
   credentials: true
 });
