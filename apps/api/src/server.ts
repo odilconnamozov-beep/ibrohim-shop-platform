@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 
 import Fastify from "fastify";
@@ -6,10 +7,12 @@ import helmet from "@fastify/helmet";
 
 import { env } from "./config/env.js";
 import { db } from "./db/client.js";
+
 import { healthRoutes } from "./routes/health.js";
 import { authRoutes } from "./routes/auth.js";
 import { productRoutes } from "./routes/products.js";
 import { categoryRoutes } from "./routes/categories.js";
+import { cartRoutes } from "./routes/cart.js";
 
 const app = Fastify({
   logger: {
@@ -39,6 +42,7 @@ await app.register(
     await api.register(authRoutes);
     await api.register(productRoutes);
     await api.register(categoryRoutes);
+    await api.register(cartRoutes);
   },
   {
     prefix: env.API_PREFIX
