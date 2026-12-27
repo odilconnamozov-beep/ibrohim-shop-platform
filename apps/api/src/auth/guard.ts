@@ -6,6 +6,7 @@ import type {
 
 import { db } from "../db/client.js";
 import { verifyAccessToken } from "./verify.js";
+
 import type {
   AuthenticatedUser,
   UserRole
@@ -41,9 +42,18 @@ export async function requireAuth(
     return;
   }
 
-  try {
-    const payload = verifyAccessToken(token);
+  let payload;
 
+  try {
+    payload = verifyAccessToken(token);
+  } catch {
+    await reply.code(401).send({
+      error: "Недействительный или просроченный токен"
+    });
+    return;
+  }
+
+  try {
     const result = await db.query<{
       id: string;
       telegram_id: string | null;
@@ -87,9 +97,11 @@ export async function requireAuth(
       role: user.role,
       isActive: true
     };
-  } catch {
-    await reply.code(401).send({
-      error: "Недействительный или просроченный токен"
+  } catch (error) {
+    request.log.error(error, "Ошибка проверки авторизации");
+
+    await reply.code(503).send({
+      error: "Сервис авторизации временно недоступен"
     });
   }
 }
