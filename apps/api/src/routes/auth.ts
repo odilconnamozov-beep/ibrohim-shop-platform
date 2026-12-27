@@ -5,20 +5,16 @@ import { z } from "zod";
 import { db } from "../db/client.js";
 import { verifyTelegramWebAppData } from "../auth/telegram.js";
 import { createAuthTokens } from "../auth/tokens.js";
-import type { AuthenticatedUser, UserRole } from "../auth/types.js";
+import { requireAuth } from "../auth/guard.js";
+
+import type {
+  AuthenticatedUser,
+  UserRole
+} from "../auth/types.js";
 
 const loginSchema = z.object({
   initData: z.string().min(1).max(10000)
 });
-
-interface UserRow {
-  id: string;
-  telegram_id: string;
-  full_name: string;
-  email: string | null;
-  status: string;
-  token_version: number;
-}
 
 const rolePriority: UserRole[] = [
   "owner",
@@ -42,7 +38,9 @@ export async function authRoutes(app: FastifyInstance) {
     let telegramData;
 
     try {
-      telegramData = verifyTelegramWebAppData(parsed.data.initData);
+      telegramData = verifyTelegramWebAppData(
+        parsed.data.initData
+      );
     } catch {
       return reply.code(401).send({
         error: "Не удалось подтвердить авторизацию Telegram"
@@ -65,7 +63,7 @@ export async function authRoutes(app: FastifyInstance) {
     try {
       await client.query("BEGIN");
 
-      const userResult = await client.query<UserRow>(
+      const userResult = await client.query(
         `INSERT INTO users (
            telegram_id,
            full_name
@@ -82,7 +80,10 @@ export async function authRoutes(app: FastifyInstance) {
            email,
            status,
            token_version`,
-        [String(telegramUser.id), fullName || "Telegram User"]
+        [
+          String(telegramUser.id),
+          fullName || "Telegram User"
+        ]
       );
 
       const user = userResult.rows[0];
@@ -102,18 +103,23 @@ export async function authRoutes(app: FastifyInstance) {
         [user.id]
       );
 
-      const rolesResult = await client.query<{ role: UserRole }>(
+      const rolesResult = await client.query<{
+        role: UserRole;
+      }>(
         `SELECT role
          FROM user_roles
          WHERE user_id = $1`,
         [user.id]
       );
 
-      const roles = rolesResult.rows.map((row) => row.role);
+      const roles = rolesResult.rows.map(
+        (row) => row.role
+      );
 
       const role =
-        rolePriority.find((candidate) => roles.includes(candidate)) ??
-        "customer";
+        rolePriority.find((candidate) =>
+          roles.includes(candidate)
+        ) ?? "customer";
 
       await client.query("COMMIT");
 
@@ -142,6 +148,7 @@ export async function authRoutes(app: FastifyInstance) {
       };
     } catch (error) {
       await client.query("ROLLBACK");
+
       request.log.error(error);
 
       return reply.code(500).send({
@@ -151,4 +158,25 @@ export async function authRoutes(app: FastifyInstance) {
       client.release();
     }
   });
+
+  app.get(
+    "/auth/me",
+    {
+      preHandler: requireAuth
+    },
+    async (request, reply) => {
+      const user = request.authUser;
+
+      if (!user) {
+        return reply.code(401).send({
+          error: "Требуется авторизация"
+        });
+      }
+
+      return {
+        success: true,
+        user
+      };
+    }
+  );
 }
