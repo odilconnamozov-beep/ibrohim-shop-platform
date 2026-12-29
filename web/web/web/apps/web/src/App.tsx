@@ -1,191 +1,169 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search,
   ShoppingBag,
   UserRound,
   Heart,
   ArrowRight,
-  SlidersHorizontal,
   Plus,
   Minus,
   X,
-  Menu,
+  Menu
 } from "lucide-react";
 
-type Product = {
-  id: number;
-  name: string;
-  brand: string;
-  category: string;
-  price: number;
-  image: string;
-  badge?: string;
-};
-
-const categories = [
-  "Все",
-  "Мужчинам",
-  "Женщинам",
-  "Обувь",
-  "Электроника",
-  "Красота",
-  "Дом",
-  "Детям",
-];
-
-const products: Product[] = [
-  {
-    id: 1,
-    name: "Классическая куртка",
-    brand: "PREMIUM COLLECTION",
-    category: "Мужчинам",
-    price: 850,
-    image:
-      "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=700",
-    badge: "НОВИНКА",
-  },
-  {
-    id: 2,
-    name: "Элегантная сумка",
-    brand: "LUXURY STYLE",
-    category: "Женщинам",
-    price: 620,
-    image:
-      "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=700",
-  },
-  {
-    id: 3,
-    name: "Кожаные кроссовки",
-    brand: "URBAN EDITION",
-    category: "Обувь",
-    price: 490,
-    image:
-      "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=700",
-    badge: "ПОПУЛЯРНОЕ",
-  },
-  {
-    id: 4,
-    name: "Наручные часы",
-    brand: "TIME COLLECTION",
-    category: "Мужчинам",
-    price: 1150,
-    image:
-      "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700",
-  },
-  {
-    id: 5,
-    name: "Парфюм Signature",
-    brand: "EXCLUSIVE",
-    category: "Красота",
-    price: 380,
-    image:
-      "https://images.unsplash.com/photo-1541643600914-78b084683601?w=700",
-  },
-  {
-    id: 6,
-    name: "Современные наушники",
-    brand: "TECH COLLECTION",
-    category: "Электроника",
-    price: 720,
-    image:
-      "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=700",
-  },
-  {
-    id: 7,
-    name: "Дизайнерское кресло",
-    brand: "HOME EDITION",
-    category: "Дом",
-    price: 1450,
-    image:
-      "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?w=700",
-  },
-  {
-    id: 8,
-    name: "Женские туфли",
-    brand: "LADY COLLECTION",
-    category: "Обувь",
-    price: 560,
-    image:
-      "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=700",
-  },
-];
+import {
+  shopApi,
+  formatPrice,
+  type Product,
+  type Category,
+  type Cart
+} from "./api";
 
 function App() {
-  const [category, setCategory] = useState("Все");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
-  const [cart, setCart] = useState<Record<number, number>>({});
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [cart, setCart] = useState<Cart>({
+    items: [],
+    subtotalDirams: 0,
+    currency: "TJS"
+  });
+
+  const [token, setToken] = useState("");
   const [showCart, setShowCart] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      const matchesCategory =
-        category === "Все" || product.category === category;
+  useEffect(() => {
+    async function load() {
+      try {
+        const [productData, categoryData] = await Promise.all([
+          shopApi.getProducts(),
+          shopApi.getCategories()
+        ]);
 
-      const matchesSearch =
-        product.name.toLowerCase().includes(search.toLowerCase()) ||
-        product.brand.toLowerCase().includes(search.toLowerCase());
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [category, search]);
-
-  const cartCount = Object.values(cart).reduce(
-    (total, quantity) => total + quantity,
-    0,
-  );
-
-  const cartTotal = products.reduce(
-    (total, product) =>
-      total + product.price * (cart[product.id] || 0),
-    0,
-  );
-
-  const addToCart = (id: number) => {
-    setCart((current) => ({
-      ...current,
-      [id]: (current[id] || 0) + 1,
-    }));
-  };
-
-  const removeFromCart = (id: number) => {
-    setCart((current) => {
-      const next = { ...current };
-      if ((next[id] || 0) <= 1) {
-        delete next[id];
-      } else {
-        next[id] -= 1;
+        setProducts(productData.products);
+        setCategories(categoryData.categories);
+      } catch {
+        setError("Не удалось загрузить каталог.");
+      } finally {
+        setLoading(false);
       }
-      return next;
-    });
-  };
+    }
 
-  const toggleFavorite = (id: number) => {
+    load();
+  }, []);
+
+  useEffect(() => {
+    const telegram = (window as any).Telegram?.WebApp;
+    const initData = telegram?.initData;
+
+    if (!initData) return;
+
+    telegram.ready();
+    telegram.expand();
+
+    shopApi.loginWithTelegram(initData)
+      .then(async (result) => {
+        const accessToken = result.tokens.accessToken;
+        setToken(accessToken);
+
+        const data = await shopApi.getCart(accessToken);
+        setCart(data);
+      })
+      .catch(() => {
+        setError("Не удалось подключиться к Telegram.");
+      });
+  }, []);
+
+  const filteredProducts = products.filter((product) => {
+    const matchesCategory =
+      !category || product.category_id === category;
+
+    const query = search.toLowerCase();
+
+    const matchesSearch =
+      product.name.toLowerCase().includes(query) ||
+      (product.brand_name || "").toLowerCase().includes(query);
+
+    return matchesCategory && matchesSearch;
+  });
+
+  const cartCount = cart.items.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
+
+  async function refreshCart() {
+    if (!token) return;
+    const data = await shopApi.getCart(token);
+    setCart(data);
+  }
+
+  async function addToCart(productId: string) {
+    if (!token) {
+      setError("Откройте магазин через Telegram.");
+      return;
+    }
+
+    try {
+      await shopApi.addToCart(token, productId);
+      await refreshCart();
+    } catch {
+      setError("Не удалось добавить товар в корзину.");
+    }
+  }
+
+  async function changeQuantity(
+    itemId: string,
+    quantity: number
+  ) {
+    try {
+      if (quantity <= 0) {
+        await shopApi.removeCartItem(token, itemId);
+      } else {
+        await shopApi.updateCartItem(
+          token,
+          itemId,
+          quantity
+        );
+      }
+
+      await refreshCart();
+    } catch {
+      setError("Не удалось изменить количество.");
+    }
+  }
+
+  function toggleFavorite(id: string) {
     setFavorites((current) =>
       current.includes(id)
         ? current.filter((item) => item !== id)
-        : [...current, id],
+        : [...current, id]
     );
-  };
+  }
 
   return (
     <div className="app">
       <header className="topbar">
-        <button className="icon-button" aria-label="Меню">
+        <button className="icon-button">
           <Menu size={21} />
         </button>
 
         <div className="brand">
           <span className="brand-name">IBROHIM</span>
-          <span className="brand-subtitle">LUXURY SHOP</span>
+          <span className="brand-subtitle">
+            LUXURY SHOP
+          </span>
         </div>
 
         <div className="header-actions">
           <button
             className="icon-button"
             onClick={() => setShowProfile(true)}
-            aria-label="Профиль"
           >
             <UserRound size={21} />
           </button>
@@ -193,11 +171,12 @@ function App() {
           <button
             className="icon-button cart-button"
             onClick={() => setShowCart(true)}
-            aria-label="Корзина"
           >
             <ShoppingBag size={21} />
             {cartCount > 0 && (
-              <span className="cart-count">{cartCount}</span>
+              <span className="cart-count">
+                {cartCount}
+              </span>
             )}
           </button>
         </div>
@@ -206,91 +185,131 @@ function App() {
       <main>
         <section className="hero">
           <div className="hero-content">
-            <span className="eyebrow">THE NEW COLLECTION</span>
+            <span className="eyebrow">
+              THE NEW COLLECTION
+            </span>
+
             <h1>
               Стиль.
               <br />
               Без компромиссов.
             </h1>
+
             <p>
-              Откройте коллекцию товаров, созданных для вашего
-              образа жизни.
+              Откройте коллекцию товаров,
+              созданных для вашего образа жизни.
             </p>
+
             <button
               className="hero-button"
               onClick={() => {
-                setCategory("Все");
+                setCategory("");
                 document
                   .getElementById("catalog")
-                  ?.scrollIntoView({ behavior: "smooth" });
+                  ?.scrollIntoView({
+                    behavior: "smooth"
+                  });
               }}
             >
-              ОТКРЫТЬ КАТАЛОГ <ArrowRight size={16} />
+              ОТКРЫТЬ КАТАЛОГ
+              <ArrowRight size={16} />
             </button>
           </div>
         </section>
 
-        <section className="catalog-section" id="catalog">
+        <section
+          className="catalog-section"
+          id="catalog"
+        >
           <div className="section-heading">
             <div>
-              <span className="eyebrow">CURATED FOR YOU</span>
+              <span className="eyebrow">
+                CURATED FOR YOU
+              </span>
               <h2>Наш каталог</h2>
             </div>
-            <button className="filter-button" aria-label="Фильтры">
-              <SlidersHorizontal size={19} />
-            </button>
           </div>
 
           <div className="search-box">
             <Search size={19} />
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) =>
+                setSearch(event.target.value)
+              }
               placeholder="Поиск товаров и брендов"
             />
           </div>
 
           <div className="categories">
+            <button
+              className={`category-chip ${
+                !category ? "active" : ""
+              }`}
+              onClick={() => setCategory("")}
+            >
+              Все
+            </button>
+
             {categories.map((item) => (
               <button
-                key={item}
+                key={item.id}
                 className={`category-chip ${
-                  category === item ? "active" : ""
+                  category === item.id
+                    ? "active"
+                    : ""
                 }`}
-                onClick={() => setCategory(item)}
+                onClick={() => setCategory(item.id)}
               >
-                {item}
+                {item.name_ru}
               </button>
             ))}
           </div>
 
           <div className="products-heading">
             <h3>Выбор редакции</h3>
-            <span>{filteredProducts.length} товаров</span>
+            <span>
+              {filteredProducts.length} товаров
+            </span>
           </div>
+
+          {loading && <p>Загрузка каталога...</p>}
+
+          {error && (
+            <div className="empty-state">
+              <p>{error}</p>
+              <button onClick={() => setError("")}>
+                Закрыть
+              </button>
+            </div>
+          )}
 
           <div className="product-grid">
             {filteredProducts.map((product) => (
-              <article className="product-card" key={product.id}>
+              <article
+                className="product-card"
+                key={product.id}
+              >
                 <div className="product-image-wrap">
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="product-image"
-                  />
-
-                  {product.badge && (
-                    <span className="product-badge">
-                      {product.badge}
-                    </span>
+                  {product.images?.[0] ? (
+                    <img
+                      src={product.images[0]}
+                      alt={product.name}
+                      className="product-image"
+                    />
+                  ) : (
+                    <div className="product-image" />
                   )}
 
                   <button
                     className={`favorite-button ${
-                      favorites.includes(product.id) ? "selected" : ""
+                      favorites.includes(product.id)
+                        ? "selected"
+                        : ""
                     }`}
-                    onClick={() => toggleFavorite(product.id)}
-                    aria-label="В избранное"
+                    onClick={() =>
+                      toggleFavorite(product.id)
+                    }
                   >
                     <Heart
                       size={18}
@@ -304,14 +323,24 @@ function App() {
                 </div>
 
                 <div className="product-info">
-                  <span className="product-brand">{product.brand}</span>
+                  <span className="product-brand">
+                    {product.brand_name || "IBROHIM"}
+                  </span>
+
                   <h4>{product.name}</h4>
+
                   <div className="product-bottom">
-                    <strong>{product.price.toLocaleString("ru-RU")} TJS</strong>
+                    <strong>
+                      {formatPrice(
+                        product.price_dirams
+                      )}
+                    </strong>
+
                     <button
                       className="add-button"
-                      onClick={() => addToCart(product.id)}
-                      aria-label="Добавить в корзину"
+                      onClick={() =>
+                        addToCart(product.id)
+                      }
                     >
                       <Plus size={19} />
                     </button>
@@ -321,11 +350,13 @@ function App() {
             ))}
           </div>
 
-          {filteredProducts.length === 0 && (
-            <div className="empty-state">
-              Товары не найдены. Попробуйте другой запрос.
-            </div>
-          )}
+          {!loading &&
+            !error &&
+            filteredProducts.length === 0 && (
+              <div className="empty-state">
+                Товары не найдены.
+              </div>
+            )}
         </section>
       </main>
 
@@ -334,13 +365,15 @@ function App() {
           <ShoppingBag size={21} />
           <span>Магазин</span>
         </button>
+
         <button
           className="nav-item"
           onClick={() => setShowCart(true)}
         >
           <ShoppingBag size={21} />
-          <span>Корзина {cartCount > 0 ? `(${cartCount})` : ""}</span>
+          <span>Корзина ({cartCount})</span>
         </button>
+
         <button
           className="nav-item"
           onClick={() => setShowProfile(true)}
@@ -351,13 +384,19 @@ function App() {
       </nav>
 
       {showCart && (
-        <div className="modal-backdrop" onClick={() => setShowCart(false)}>
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowCart(false)}
+        >
           <section
             className="side-modal"
-            onClick={(event) => event.stopPropagation()}
+            onClick={(event) =>
+              event.stopPropagation()
+            }
           >
             <div className="modal-header">
               <h2>Моя корзина</h2>
+
               <button
                 className="icon-button"
                 onClick={() => setShowCart(false)}
@@ -366,44 +405,82 @@ function App() {
               </button>
             </div>
 
-            {cartCount === 0 ? (
-              <p className="empty-state">Ваша корзина пока пуста.</p>
+            {cart.items.length === 0 ? (
+              <p className="empty-state">
+                Ваша корзина пока пуста.
+              </p>
             ) : (
               <>
                 <div className="cart-items">
-                  {products
-                    .filter((product) => cart[product.id])
-                    .map((product) => (
-                      <div className="cart-item" key={product.id}>
-                        <img src={product.image} alt={product.name} />
-                        <div className="cart-item-info">
-                          <strong>{product.name}</strong>
-                          <span>{product.price} TJS</span>
-                          <div className="quantity-control">
-                            <button
-                              onClick={() => removeFromCart(product.id)}
-                            >
-                              <Minus size={15} />
-                            </button>
-                            <span>{cart[product.id]}</span>
-                            <button onClick={() => addToCart(product.id)}>
-                              <Plus size={15} />
-                            </button>
-                          </div>
+                  {cart.items.map((item) => (
+                    <div
+                      className="cart-item"
+                      key={item.id}
+                    >
+                      {item.image && (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                        />
+                      )}
+
+                      <div className="cart-item-info">
+                        <strong>{item.name}</strong>
+
+                        <span>
+                          {formatPrice(
+                            item.price_dirams
+                          )}
+                        </span>
+
+                        <div className="quantity-control">
+                          <button
+                            onClick={() =>
+                              changeQuantity(
+                                item.id,
+                                item.quantity - 1
+                              )
+                            }
+                          >
+                            <Minus size={15} />
+                          </button>
+
+                          <span>{item.quantity}</span>
+
+                          <button
+                            onClick={() =>
+                              changeQuantity(
+                                item.id,
+                                item.quantity + 1
+                              )
+                            }
+                          >
+                            <Plus size={15} />
+                          </button>
                         </div>
                       </div>
-                    ))}
+                    </div>
+                  ))}
                 </div>
 
                 <div className="cart-total">
                   <span>Итого</span>
-                  <strong>{cartTotal.toLocaleString("ru-RU")} TJS</strong>
+                  <strong>
+                    {formatPrice(
+                      cart.subtotalDirams
+                    )}
+                  </strong>
                 </div>
-                <p className="checkout-note">
+
+                <p>
                   Оплата наличными при получении.
                 </p>
-                <button className="checkout-button" disabled>
-                  ОФОРМЛЕНИЕ ЗАКАЗА СКОРО
+
+                <button
+                  className="checkout-button"
+                  disabled
+                >
+                  ОФОРМЛЕНИЕ ЗАКАЗА
                 </button>
               </>
             )}
@@ -417,24 +494,30 @@ function App() {
           onClick={() => setShowProfile(false)}
         >
           <section
-            className="side-modal profile-modal"
-            onClick={(event) => event.stopPropagation()}
+            className="side-modal"
+            onClick={(event) =>
+              event.stopPropagation()
+            }
           >
             <div className="modal-header">
               <h2>Мой профиль</h2>
+
               <button
                 className="icon-button"
-                onClick={() => setShowProfile(false)}
+                onClick={() =>
+                  setShowProfile(false)
+                }
               >
                 <X size={22} />
               </button>
             </div>
+
             <div className="profile-content">
               <UserRound size={42} />
               <h3>Добро пожаловать!</h3>
               <p>
-                Войдите через Telegram, чтобы видеть свои заказы
-                и управлять профилем.
+                Откройте магазин через Telegram,
+                чтобы управлять своей корзиной.
               </p>
             </div>
           </section>
