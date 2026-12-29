@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -85,16 +84,16 @@ async function shutdown(
 function startBot(): void {
   const botEntry = resolve(
     process.cwd(),
-    "apps/bot/dist/index.js",
+    "../../apps/bot/dist/index.js",
   );
 
-  app.log.info("Starting IBROHIM SHOP Telegram bot...");
+  app.log.info({ botEntry }, "Starting IBROHIM SHOP Telegram bot...");
 
   botProcess = spawn(
     process.execPath,
     [botEntry],
     {
-      cwd: process.cwd(),
+      cwd: resolve(process.cwd(), "../.."),
       env: process.env,
       stdio: "inherit",
     },
