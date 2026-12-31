@@ -139,4 +139,10 @@ async function start(): Promise<void> {
 }
 
 await start();
-startBot();
+
+// Set RUN_EMBEDDED_BOT=false when the bot runs as its own service.
+if (env.RUN_EMBEDDED_BOT?.trim().toLowerCase() === "false") {
+  app.log.info("Embedded Telegram bot is disabled");
+} else {
+  startBot();
+}

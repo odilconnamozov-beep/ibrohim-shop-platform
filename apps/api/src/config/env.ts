@@ -14,6 +14,7 @@ const envSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
   TELEGRAM_OWNER_ID: z.string().default("5054139349"),
+  RUN_EMBEDDED_BOT: z.string().optional(),
   LOG_LEVEL: z.enum([
     "fatal",
     "error",

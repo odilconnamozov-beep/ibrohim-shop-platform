@@ -51,4 +51,8 @@ bot.catch((error) => {
   console.error("Telegram bot error:", error);
 });
 
-bot.start();
+bot.start({
+  onStart: (info) => {
+    console.log(`IBROHIM SHOP bot connected to Telegram as @${info.username}`);
+  },
+});
